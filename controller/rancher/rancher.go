@@ -209,7 +209,7 @@ func (lbc *LoadBalancerController) Run(provider provider.LBProvider) {
 		}
 	}()
 
-	go lbc.CertFetcher.LookForCertUpdates(lbc.ScheduleApplyConfig)
+	go lbc.CertFetcher.LookForCertUpdates(lbc.ScheduleApplyConfig, lbc.stopCh)
 
 	lbc.MetaFetcher.OnChange(5, lbc.ScheduleApplyConfig)
 	<-lbc.stopCh

@@ -383,7 +383,7 @@ func (cf sCertFetcher) ReadDefaultCertificate(defaultCertDir string) *config.Cer
 	return nil
 }
 
-func (cf sCertFetcher) LookForCertUpdates(do func(string)) {
+func (cf sCertFetcher) LookForCertUpdates(do func(string), stop <-chan struct{}) {
 }
 
 func (p *sProvider) ApplyConfig(lbConfig *config.LoadBalancerConfig) error {

@@ -6,10 +6,10 @@ This branch contains the compatibility runtime used by PastureStack Server to op
 
 ## Runtime image
 
-The maintained runtime release for PastureStack HAProxy load-balancer services is `v0.9.37`. It uses HAProxy 3.5.0 with AWS-LC 5.15.0 and Lua 5.4.8.
+The maintained runtime release for PastureStack HAProxy load-balancer services is `v0.9.38`. It uses HAProxy 3.5.0 with AWS-LC 5.15.0 and Lua 5.4.8.
 
 ```text
-ghcr.io/pasturestack/load-balancer-service:v0.9.37
+ghcr.io/pasturestack/load-balancer-service:v0.9.38
 ```
 
 The image is intended to be managed by PastureStack Server, not started by itself:
@@ -17,7 +17,7 @@ the control plane supplies metadata, API credentials, service links, port rules,
 and health-check configuration. Selecting this release does not itself upgrade
 an existing Server installation or its load-balancer services.
 
-The [release page](https://github.com/PastureStack/load-balancer-controller/releases/tag/v0.9.37)
+The [release page](https://github.com/PastureStack/load-balancer-controller/releases/tag/v0.9.38)
 provides the manifest digest, controller archive, SBOMs, checksums, and build
 provenance. HAProxy links AWS-LC statically. Runtime tools such as curl
 use Alpine's OpenSSL packages.
@@ -47,6 +47,18 @@ The controller accepts role-specific credentials when the orchestration engine s
 It also accepts the generic `CATTLE_ACCESS_KEY` and `CATTLE_SECRET_KEY` pair used by older compatible control-plane paths. Role-specific values always take precedence. Secret values are never logged.
 
 The HAProxy logging helper keeps its configuration under the standard `/etc/rsyslog.d` path and does not require a daemon PID file. Logging initialization is validated independently before HAProxy configuration is applied.
+
+### Certificate renewal
+
+For API-managed certificates, the controller checks only certificates referenced
+by its load balancer every 30 seconds (or the configured certificate polling
+interval). Changes to the certificate, private key, or chain schedule the normal
+configuration apply queue, without requiring a service edit or restart.
+Failed, incomplete, or ambiguous reads retain the running configuration and are
+retried; failed configuration application uses the existing retry queue.
+Certificate material stays in memory and is not logged. Mounted certificate
+directories retain their existing polling behavior. The watcher stops with the
+controller.
 
 ### Drain weight recovery
 
