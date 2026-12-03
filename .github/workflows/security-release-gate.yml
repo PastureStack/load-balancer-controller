@@ -82,6 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 scripts/check-alpine-package-pins.py
           source_epoch="$(git show -s --format=%ct HEAD)"
           scripts/build
           cp bin/lb-controller "$RUNNER_TEMP/lb-controller.first"

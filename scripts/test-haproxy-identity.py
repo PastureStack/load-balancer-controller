@@ -50,6 +50,15 @@ class IdentityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'dynamic TLS'):
             m.verify(self.pins, self.labels, self.details, 'libssl.so.3')
 
+    def test_service_label_and_binary_must_match_release_exactly(self):
+        labels = {'org.opencontainers.image.version': 'v0.9.37'}
+        m.verify_service('v0.9.37', labels, 'lb-controller version v0.9.37 (go1.27.4)')
+        for banner in ('lb-controller version v0.9.36', 'lb-controller version v0.9.370'):
+            with self.assertRaises(ValueError):
+                m.verify_service('v0.9.37', labels, banner)
+        with self.assertRaises(ValueError):
+            m.verify_service('v0.9.37', {'org.opencontainers.image.version': 'v0.9.36'}, 'v0.9.37')
+
 
 if __name__ == '__main__':
     unittest.main()

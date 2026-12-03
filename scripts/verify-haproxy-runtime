@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-python3 "$(dirname "$0")/verify-haproxy-identity.py" "$1"
+source "$(dirname "$0")/version"
+python3 "$(dirname "$0")/verify-haproxy-identity.py" "$1" "$VERSION"
 
 image=${1:?usage: verify-haproxy-runtime IMAGE}
 version=$(docker image inspect -f '{{index .Config.Labels "org.pasturestack.haproxy.version"}}' "$image")

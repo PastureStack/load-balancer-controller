@@ -38,13 +38,23 @@ def verify(pins, labels, details, linkage):
 
 def main():
     image = sys.argv[1]
+    service_version = sys.argv[2]
     pins = expected((Path(__file__).resolve().parent.parent / 'supply-chain.lock').read_text(encoding='utf-8'))
     def run(*args):
         return subprocess.check_output(['docker', *args], text=True, timeout=45)
     labels = json.loads(run('image', 'inspect', '--format', '{{json .Config.Labels}}', image))
+    controller = run('run', '--rm', '--entrypoint', '/usr/bin/lb-controller', image, '--version')
+    verify_service(service_version, labels, controller)
     details = run('run', '--rm', '--entrypoint', '/usr/sbin/haproxy', image, '-vv')
     linkage = run('run', '--rm', '--entrypoint', '/bin/sh', image, '-c', 'ldd /usr/sbin/haproxy')
     print(json.dumps(verify(pins, labels, details, linkage)))
+
+
+def verify_service(version, labels, controller):
+    if not version or labels.get('org.opencontainers.image.version') != version:
+        raise ValueError('Service image label differs from expected release')
+    if not re.search(r'(?<![\w.-])' + re.escape(version) + r'(?![\w.-])', controller):
+        raise ValueError('Controller binary differs from expected release')
 
 
 if __name__ == '__main__':

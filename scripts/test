@@ -6,6 +6,7 @@ cd "${root_dir}"
 
 race_flag=()
 python3 scripts/test-haproxy-identity.py
+python3 scripts/test-alpine-package-pins.py
 if [[ "${ARCH:-amd64}" == "amd64" ]]; then
     race_flag=(-race)
 fi
