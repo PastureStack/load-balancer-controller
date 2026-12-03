@@ -19,6 +19,9 @@ RUN set -eux; \
     apk add --no-cache \
         "musl=${ALPINE_MUSL_VERSION}" \
         "musl-utils=${ALPINE_MUSL_VERSION}" \
+        "busybox=${ALPINE_BUSYBOX_VERSION}" \
+        "busybox-binsh=${ALPINE_BUSYBOX_VERSION}" \
+        "ssl_client=${ALPINE_BUSYBOX_VERSION}" \
         "build-base=${ALPINE_BUILD_BASE_VERSION}" \
         "cmake=${ALPINE_CMAKE_VERSION}" \
         "ca-certificates=${ALPINE_CA_CERTIFICATES_VERSION}" \
@@ -96,6 +99,9 @@ RUN set -eux; \
         "musl=${ALPINE_MUSL_VERSION}" \
         "musl-utils=${ALPINE_MUSL_VERSION}" \
         "bash=${ALPINE_BASH_VERSION}" \
+        "busybox=${ALPINE_BUSYBOX_VERSION}" \
+        "busybox-binsh=${ALPINE_BUSYBOX_VERSION}" \
+        "ssl_client=${ALPINE_BUSYBOX_VERSION}" \
         "ca-certificates=${ALPINE_CA_CERTIFICATES_VERSION}" \
         "curl=${ALPINE_CURL_VERSION}" \
         "libcrypto3=${ALPINE_LIBCRYPTO3_VERSION}" \
