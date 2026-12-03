@@ -23,7 +23,7 @@ const (
 type CertificateFetcher interface {
 	FetchCertificates(lbMeta *LBMetadata, isDefaultCert bool) ([]*config.Certificate, error)
 	UpdateEndpoints(lbSvc *metadata.Service, eps []client.PublicEndpoint) error
-	LookForCertUpdates(do func(string))
+	LookForCertUpdates(do func(string), stop <-chan struct{})
 }
 
 type RCertificateFetcher struct {
@@ -46,6 +46,9 @@ type RCertificateFetcher struct {
 
 	initPollDone bool
 	initPollMu   *sync.RWMutex
+
+	apiCertMu sync.Mutex
+	apiCerts  map[string]*config.Certificate
 }
 
 func (fetcher *RCertificateFetcher) checkIfInitPollDone() bool {
@@ -95,6 +98,7 @@ func (fetcher *RCertificateFetcher) FetchCertificates(lbMeta *LBMetadata, isDefa
 			}
 		}
 	} else {
+		fetcher.trackRancherCertificateNames(lbMeta)
 		if !isDefaultCert {
 			for _, certName := range lbMeta.Certs {
 				cert, err := fetcher.FetchRancherCertificate(certName)
@@ -121,6 +125,19 @@ func (fetcher *RCertificateFetcher) FetchCertificates(lbMeta *LBMetadata, isDefa
 }
 
 func (fetcher *RCertificateFetcher) FetchRancherCertificate(certName string) (*config.Certificate, error) {
+	cert, err := fetcher.fetchRancherCertificate(certName)
+	if err == nil && cert != nil {
+		fetcher.apiCertMu.Lock()
+		if _, tracked := fetcher.apiCerts[certName]; tracked {
+			copy := *cert
+			fetcher.apiCerts[certName] = &copy
+		}
+		fetcher.apiCertMu.Unlock()
+	}
+	return cert, err
+}
+
+func (fetcher *RCertificateFetcher) fetchRancherCertificate(certName string) (*config.Certificate, error) {
 	if certName == "" {
 		return nil, nil
 	}
@@ -132,17 +149,56 @@ func (fetcher *RCertificateFetcher) FetchRancherCertificate(certName string) (*c
 	if err != nil {
 		return nil, fmt.Errorf("Coudln't get certificate by name [%s]. Error: %#v", certName, err)
 	}
-	var cert client.Certificate
-	var certWithChain string
-	if len(certs.Data) >= 1 {
-		cert = certs.Data[0]
-		certWithChain = fmt.Sprintf("%s\n%s", cert.Cert, cert.CertChain)
+	if len(certs.Data) != 1 {
+		return nil, fmt.Errorf("expected one active certificate named %q", certName)
 	}
+	cert := certs.Data[0]
+	if cert.Name != certName || strings.TrimSpace(cert.Cert) == "" || strings.TrimSpace(cert.Key) == "" {
+		return nil, fmt.Errorf("certificate %q is incomplete", certName)
+	}
+	certWithChain := fmt.Sprintf("%s\n%s", cert.Cert, cert.CertChain)
 	return &config.Certificate{
 		Name: cert.Name,
 		Key:  cert.Key,
 		Cert: certWithChain,
 	}, nil
+}
+
+// Track only the certificates referenced by this LB, never the environment's
+// complete secret inventory. Values stay in memory and are never logged.
+func (fetcher *RCertificateFetcher) trackRancherCertificateNames(meta *LBMetadata) {
+	fetcher.apiCertMu.Lock()
+	defer fetcher.apiCertMu.Unlock()
+	next := make(map[string]*config.Certificate)
+	names := append([]string{meta.DefaultCert}, meta.Certs...)
+	for _, name := range names {
+		if name != "" {
+			next[name] = fetcher.apiCerts[name]
+		}
+	}
+	fetcher.apiCerts = next
+}
+
+// A failed/incomplete read cannot replace a usable certificate or acknowledge a
+// change. FetchCertificates refreshes the baseline on the normal apply path.
+func (fetcher *RCertificateFetcher) pollRancherCertificates(read func(string) (*config.Certificate, error)) bool {
+	fetcher.apiCertMu.Lock()
+	previous := make(map[string]config.Certificate)
+	for name, cert := range fetcher.apiCerts {
+		if cert != nil {
+			previous[name] = *cert
+		}
+	}
+	fetcher.apiCertMu.Unlock()
+	changed := false
+	for name, before := range previous {
+		after, err := read(name)
+		if err != nil || after == nil || after.Name != name || after.Key == "" || after.Cert == "" {
+			return false
+		}
+		changed = changed || before != *after
+	}
+	return changed
 }
 
 func (fetcher *RCertificateFetcher) UpdateEndpoints(lbSvc *metadata.Service, eps []client.PublicEndpoint) error {
@@ -206,26 +262,50 @@ func (fetcher *RCertificateFetcher) ReadDefaultCertificate(defaultCertDir string
 	return currentDefCert
 }
 
-func (fetcher *RCertificateFetcher) LookForCertUpdates(doOnUpdate func(string)) {
-	if fetcher.CertDir != "" || fetcher.DefaultCertDir != "" {
-		lastUpdated := time.Now()
-		for {
-			log.Debugf("Start --- LookForCertUpdates polling cert dir %v and default cert dir %v", fetcher.CertDir, fetcher.DefaultCertDir)
-			log.Debugf("lastUpdated %v", lastUpdated)
+func (fetcher *RCertificateFetcher) LookForCertUpdates(doOnUpdate func(string), stop <-chan struct{}) {
+	interval := fetcher.updateCheckInterval
+	if interval <= 0 {
+		interval = 30
+	}
+	ticker := time.NewTicker(time.Duration(interval) * time.Second)
+	defer ticker.Stop()
+	lastUpdated := time.Now()
+	for {
+		select {
+		case <-stop:
+			return
+		default:
+		}
+		log.Debugf("Start --- LookForCertUpdates polling cert dir %v and default cert dir %v", fetcher.CertDir, fetcher.DefaultCertDir)
+		log.Debugf("lastUpdated %v", lastUpdated)
 
-			forceUpdate := time.Since(lastUpdated).Seconds() >= fetcher.forceUpdateInterval
-			if forceUpdate {
-				log.Infof("LookForCertUpdates: Executing force update as certs in cache have not been updated in: %v seconds", fetcher.forceUpdateInterval)
+		forceUpdate := time.Since(lastUpdated).Seconds() >= fetcher.forceUpdateInterval
+		if forceUpdate {
+			log.Infof("LookForCertUpdates: Executing force update as certs in cache have not been updated in: %v seconds", fetcher.forceUpdateInterval)
+		}
+
+		changed := false
+		if fetcher.CertDir != "" || fetcher.DefaultCertDir != "" {
+			changed = fetcher.pollCertificateDirectories(forceUpdate)
+		} else {
+			changed = fetcher.pollRancherCertificates(fetcher.fetchRancherCertificate)
+		}
+		if changed {
+			select {
+			case <-stop:
+				return
+			default:
 			}
+			//scheduleApplyConfig
+			doOnUpdate("")
+			lastUpdated = time.Now()
+		}
 
-			if fetcher.pollCertificateDirectories(forceUpdate) {
-				//scheduleApplyConfig
-				doOnUpdate("")
-				lastUpdated = time.Now()
-			}
-
-			log.Debug("Done --- LookForCertUpdates poll")
-			time.Sleep(time.Duration(fetcher.updateCheckInterval) * time.Second)
+		log.Debug("Done --- LookForCertUpdates poll")
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
 		}
 	}
 }

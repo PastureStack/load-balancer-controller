@@ -7,7 +7,11 @@ cd "${root_dir}"
 race_flag=()
 python3 scripts/test-haproxy-identity.py
 python3 scripts/test-alpine-package-pins.py
+python3 scripts/test-certificate-test-coverage.py
 if [[ "${ARCH:-amd64}" == "amd64" ]]; then
     race_flag=(-race)
 fi
-go test -mod=vendor "${race_flag[@]}" -cover -tags=test ./...
+report="$(mktemp)"
+trap 'rm -f "$report"' EXIT
+go test -mod=vendor "${race_flag[@]}" -json -cover -tags=test ./... | tee "$report"
+python3 scripts/check-certificate-test-coverage.py "$report"

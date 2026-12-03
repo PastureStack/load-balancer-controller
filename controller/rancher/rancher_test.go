@@ -776,7 +776,7 @@ func (cf tCertFetcher) ReadDefaultCertificate(defaultCertDir string) *config.Cer
 	return nil
 }
 
-func (cf tCertFetcher) LookForCertUpdates(do func(string)) {
+func (cf tCertFetcher) LookForCertUpdates(do func(string), stop <-chan struct{}) {
 }
 
 func (p *tProvider) ApplyConfig(lbConfig *config.LoadBalancerConfig) error {
