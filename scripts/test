@@ -5,6 +5,7 @@ root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${root_dir}"
 
 race_flag=()
+python3 scripts/test-haproxy-identity.py
 if [[ "${ARCH:-amd64}" == "amd64" ]]; then
     race_flag=(-race)
 fi

@@ -1,7 +1,7 @@
 kind	name	version	locator	integrity	usage
 archive	go-linux-amd64	1.27.4	https://go.dev/dl/go1.27.4.linux-amd64.tar.gz	sha256:7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840	dapper
 archive	go-linux-arm64	1.27.4	https://go.dev/dl/go1.27.4.linux-arm64.tar.gz	sha256:3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92	dapper
-archive	haproxy	3.4.9	https://www.haproxy.org/download/3.4/src/haproxy-3.4.9.tar.gz	sha256:896c55b6029ec2a841617e92a327a335f36a8968e7d51a47eada159673c2f320	load-balancer-service
+archive	haproxy	3.5.0	https://www.haproxy.org/download/3.5/src/haproxy-3.5.0.tar.gz	sha256:0b020ef39f9dc4eaa1e27bbb66c857666bbf0564530153fe4adf66fd62924d6c	load-balancer-service
 archive	ubuntu-ca-certificates-deb	20260816ubuntu0.26.04.1	https://archive.ubuntu.com/ubuntu/pool/main/c/ca-certificates/ca-certificates_20260816ubuntu0.26.04.1_all.deb	sha256:5b6326f1932cfd7be57130561dc78192f09ed9f58bfbe6606ed0c50510c3b6cd	dapper,load-balancer-service
 module	github.com/gorilla/websocket	v1.5.4-0.20240701034025-d67f41855da4	https://github.com/gorilla/websocket	h1:PYKzliEgITjLJoJqbV90S0YRaG8LNAsICH6fp6MApC0=	vendor
 module	github.com/sirupsen/logrus	v1.10.2	https://github.com/sirupsen/logrus	h1:G2SED73/qrAu6YwbdxOD6peLkCBI3z7L+ykJFTXJBBo=	vendor
